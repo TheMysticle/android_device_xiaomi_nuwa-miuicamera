@@ -1,0 +1,38 @@
+From 1622144a9f1c62c2ffffa9d7de56584de198601c Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 14:08:13 +0100
+Subject: [PATCH] Show the HDR on option in photo mode
+
+The HDR config only offers off and auto in photo mode (and modes 175,
+205, 228) when the device class reports R2(), which Nuwa hardcodes to
+true. Ignore that check so the list cycles off, auto and on (normal),
+and the accessibility label of the on state matches it.
+---
+ smali/b0/H.smali | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/smali/b0/H.smali b/smali/b0/H.smali
+index 0a78981..2f11378 100644
+--- a/smali/b0/H.smali
++++ b/smali/b0/H.smali
+@@ -1820,7 +1820,7 @@
+ 
+     invoke-virtual {p0}, L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;->R2()Z
+ 
+-    move-result p0
++    const/4 p0, 0x0
+ 
+     if-nez p0, :cond_3
+ 
+@@ -2033,7 +2033,7 @@
+ 
+     invoke-virtual {v0}, L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;->R2()Z
+ 
+-    move-result v0
++    const/4 v0, 0x0
+ 
+     if-eqz v0, :cond_1
+ 
+-- 
+2.56.0
+
