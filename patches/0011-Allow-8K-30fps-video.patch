@@ -1,0 +1,31 @@
+From 5c3c1f3d8a583d5583327e3e07661666e3af0b3e Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 19:09:48 +0100
+Subject: [PATCH] Allow 8K 30fps video
+
+The 8K frame rate list asks the device feature class whether 30fps is
+excluded, and the nuwa class returns "30FPS", so only 8K 24fps is
+offered. The HAL advertises a native 7680x4320@30 sensor mode and
+xiaomi.videosize.CustomSizes reports 8K at up to 30fps, which is what
+the check falls through to. Skip the device exclusion and let the HAL
+capability decide.
+---
+ smali_classes2/Z5/e.smali | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/smali_classes2/Z5/e.smali b/smali_classes2/Z5/e.smali
+index 163c0e2..795240b 100644
+--- a/smali_classes2/Z5/e.smali
++++ b/smali_classes2/Z5/e.smali
+@@ -1232,8 +1232,6 @@
+ 
+     move-result p0
+ 
+-    if-nez p0, :cond_5
+-
+     iget-object p0, p2, LZ5/d;->N2:Ljava/lang/Integer;
+ 
+     if-nez p0, :cond_4
+-- 
+2.56.0
+
