@@ -1,0 +1,30 @@
+From 5ce27d35ea16d9cba25b9a4b1052e108419bd4fe Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 15:12:10 +0100
+Subject: [PATCH] Keep the HDR setting across app restarts
+
+Every camera start runs the config reset, which removes the saved HDR
+value for photo, video and mode 171 unless it is off, so on and auto
+fall back to the computed default. Unlike filters or beauty there is
+no preserve-settings switch for it. Only clear the runtime forced-off
+flags and keep the user's choice.
+---
+ smali/b0/H.smali | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/smali/b0/H.smali b/smali/b0/H.smali
+index 2f11378..a242dfe 100644
+--- a/smali/b0/H.smali
++++ b/smali/b0/H.smali
+@@ -2433,6 +2433,8 @@
+ 
+     invoke-virtual {v0}, Landroid/util/SparseBooleanArray;->clear()V
+ 
++    return-void
++
+     const/16 v0, 0xa3
+ 
+     invoke-super {p0, v0}, Lcom/android/camera/data/data/c;->getComponentValue(I)Ljava/lang/String;
+-- 
+2.56.0
+
