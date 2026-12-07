@@ -1,0 +1,29 @@
+From 29792680024c8e1e9c07edba2ea72e2ef5b757dc Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 17:22:01 +0100
+Subject: [PATCH 15/18] Remove Dolby Vision toggle and unlock HLG HDR video
+
+Disable Nuwa.r6() (isTrueColourVideoSupported) so MiuiCamera hides the
+non-functional Dolby Vision toggle and metadata/codec paths on crDroid,
+automatically revealing the HAL-backed HLG 10-bit HDR video option
+(pref_hlg_video_mode_key) in Camcorder settings.
+---
+ smali_classes2/??????????????????.2.smali | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/smali_classes2/??????????????????.2.smali b/smali_classes2/??????????????????.2.smali
+index 4721064a..50a08720 100644
+--- a/smali_classes2/??????????????????.2.smali
++++ b/smali_classes2/??????????????????.2.smali
+@@ -1849,7 +1849,7 @@
+ .method public final r6()Z
+     .locals 0
+ 
+-    const/4 p0, 0x1
++    const/4 p0, 0x0
+ 
+     return p0
+ .end method
+-- 
+2.56.0
+
