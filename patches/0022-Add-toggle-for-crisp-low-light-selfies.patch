@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 23:12:00 +0100
+Subject: [PATCH] Add toggle for crisp low-light selfies
+
+Add an opt-in "Crisp low-light selfies" (pref_camera_front_crisp_key,
+default false) toggle under Photo settings in
+CameraCapturePreferenceFragment. When toggled, it updates
+persist.vendor.camera.front_crisp ("1" or "0") so init swaps the front
+OV32C global Chromatix profile between Balanced and Crisp and restarts
+vendor.camera-provider while the user is in Settings.
+---
+ res/values/public.xml                         |  2 ++
+ res/values/strings.xml                        |  2 ++
+ .../CameraCapturePreferenceFragment.smali     | 50 +++++++++++++++++++
+ smali_classes4/P9/f.smali                     |  4 +++
+ 4 files changed, 58 insertions(+)
+
+diff --git a/res/values/public.xml b/res/values/public.xml
+index b74cbaee..c8e51201 100644
+--- a/res/values/public.xml
++++ b/res/values/public.xml
+@@ -18736,6 +18736,8 @@
+     <public type="string" name="video_quality_sub_32k" id="0x7f1412d6" />
+     <public type="string" name="pref_camera_force_hdr_on_title" id="0x7f1412d7" />
+     <public type="string" name="pref_camera_force_hdr_on_summary" id="0x7f1412d8" />
++    <public type="string" name="pref_camera_front_crisp_title" id="0x7f1412d9" />
++    <public type="string" name="pref_camera_front_crisp_summary" id="0x7f1412da" />
+     <public type="style" name="h5i" id="0x7f150000" />
+     <public type="style" name="h5j" id="0x7f150001" />
+     <public type="style" name="h5k" id="0x7f150002" />
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 0b5c0bc3..4f2a891d 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -3204,4 +3204,6 @@ EV"</string>
+     <string name="video_quality_sub_32k">3.2K</string>
+     <string name="pref_camera_force_hdr_on_title">Always apply HDR when On</string>
+     <string name="pref_camera_force_hdr_on_summary">Force multi-frame HDR whenever HDR is set to On instead of auto scene detection</string>
++    <string name="pref_camera_front_crisp_title">Crisp low-light selfies</string>
++    <string name="pref_camera_front_crisp_summary">Preserve finer facial detail in dim light with lighter denoising</string>
+ </resources>
+diff --git a/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali b/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
+index a1f7b191..d2e94012 100644
+--- a/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
++++ b/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
+@@ -1121,6 +1121,20 @@
+ 
+     invoke-virtual/range {v3 .. v8}, Lcom/android/camera/fragment/settings/BasePreferenceFragment;->nc(Landroidx/preference/PreferenceGroup;Ljava/lang/String;ZII)Landroidx/preference/CheckBoxPreference;
+ 
++    const v7, 0x7f1412d9
++
++    const v8, 0x7f1412da
++
++    const-string v5, "pref_camera_front_crisp_key"
++
++    const/4 v6, 0x0
++
++    move-object v3, p0
++
++    move-object v4, v1
++
++    invoke-virtual/range {v3 .. v8}, Lcom/android/camera/fragment/settings/BasePreferenceFragment;->nc(Landroidx/preference/PreferenceGroup;Ljava/lang/String;ZII)Landroidx/preference/CheckBoxPreference;
++
+     invoke-virtual {v1}, Landroidx/preference/PreferenceGroup;->getPreferenceCount()I
+ 
+     move-result v0
+@@ -1720,6 +1734,45 @@
+ 
+     invoke-static {v3, v1}, Lcom/android/camera/log/LogU;->i(Ljava/lang/String;Ljava/lang/String;)V
+ 
++    const-string v3, "pref_camera_front_crisp_key"
++
++    invoke-virtual {v0, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v3
++
++    if-eqz v3, :cond_not_front_crisp
++
++    instance-of v3, p2, Ljava/lang/Boolean;
++
++    if-eqz v3, :cond_not_front_crisp
++
++    move-object v3, p2
++
++    check-cast v3, Ljava/lang/Boolean;
++
++    invoke-virtual {v3}, Ljava/lang/Boolean;->booleanValue()Z
++
++    move-result v3
++
++    if-eqz v3, :cond_front_crisp_off
++
++    const-string v3, "1"
++
++    goto :goto_front_crisp_set
++
++    :cond_front_crisp_off
++    const-string v3, "0"
++
++    :goto_front_crisp_set
++    :try_start_front_crisp
++    const-string v1, "persist.vendor.camera.front_crisp"
++
++    invoke-static {v1, v3}, Landroid/os/SystemProperties;->set(Ljava/lang/String;Ljava/lang/String;)V
++    :try_end_front_crisp
++    .catch Ljava/lang/Throwable; {:try_start_front_crisp .. :try_end_front_crisp} :catch_front_crisp
++
++    :catch_front_crisp
++    :cond_not_front_crisp
+     invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+ 
+     const/4 v1, -0x1
+diff --git a/smali_classes4/P9/f.smali b/smali_classes4/P9/f.smali
+index 3b5fe78d..9e14a7c2 100644
+--- a/smali_classes4/P9/f.smali
++++ b/smali_classes4/P9/f.smali
+@@ -9155,3 +9155,7 @@
+ .field public static final pref_camera_force_hdr_on_title:I = 0x7f1412d7
+ 
+ .field public static final pref_camera_force_hdr_on_summary:I = 0x7f1412d8
++
++.field public static final pref_camera_front_crisp_title:I = 0x7f1412d9
++
++.field public static final pref_camera_front_crisp_summary:I = 0x7f1412da
+-- 
+2.56.0
