@@ -1,26 +1,34 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 798c2d53292716b2bd5c9260eb4a47b77d5c2c7a Mon Sep 17 00:00:00 2001
 From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
-Date: Tue, 8 Dec 2026 23:12:00 +0100
+Date: Tue, 15 Dec 2026 01:54:20 +0100
 Subject: [PATCH] Add toggle for crisp low-light selfies
 
 Add an opt-in "Crisp low-light selfies" (pref_camera_front_crisp_key,
 default false) toggle under Photo settings in
 CameraCapturePreferenceFragment. When toggled, it updates
-persist.vendor.camera.front_crisp ("1" or "0") so init swaps the front
-OV32C global Chromatix profile between Balanced and Crisp and restarts
-vendor.camera-provider while the user is in Settings.
+persist.vendor.camera.front_crisp ("1" or "0", only when changed) so
+init swaps the front OV32C global Chromatix profile between Balanced and
+Crisp and restarts vendor.camera-provider while the user is in Settings.
+
+Read the toggle's displayed state directly from
+persist.vendor.camera.front_crisp in CameraPreferenceFragment.Ni() so it
+stays in sync after Clear Data without triggering any property write, and
+reset persist.vendor.camera.front_crisp to "0" in OtherSettingFragments
+Restore default settings only if currently enabled.
 ---
- res/values/public.xml                         |  2 ++
- res/values/strings.xml                        |  2 ++
- .../CameraCapturePreferenceFragment.smali     | 50 +++++++++++++++++++
- smali_classes4/P9/f.smali                     |  4 +++
- 4 files changed, 58 insertions(+)
+ res/values/public.xml                         |  2 +
+ res/values/strings.xml                        |  2 +
+ .../CameraCapturePreferenceFragment.smali     | 63 ++++++++++++++++++-
+ .../settings/CameraPreferenceFragment.smali   | 30 +++++++++
+ .../common/OtherSettingFragments.smali        | 19 ++++++
+ smali_classes4/P9/f.smali                     |  4 ++
+ 6 files changed, 119 insertions(+), 1 deletion(-)
 
 diff --git a/res/values/public.xml b/res/values/public.xml
-index b74cbaee..c8e51201 100644
+index fc9fc12..47a188f 100644
 --- a/res/values/public.xml
 +++ b/res/values/public.xml
-@@ -18736,6 +18736,8 @@
+@@ -18731,6 +18731,8 @@
      <public type="string" name="video_quality_sub_32k" id="0x7f1412d6" />
      <public type="string" name="pref_camera_force_hdr_on_title" id="0x7f1412d7" />
      <public type="string" name="pref_camera_force_hdr_on_summary" id="0x7f1412d8" />
@@ -30,7 +38,7 @@ index b74cbaee..c8e51201 100644
      <public type="style" name="h5j" id="0x7f150001" />
      <public type="style" name="h5k" id="0x7f150002" />
 diff --git a/res/values/strings.xml b/res/values/strings.xml
-index 0b5c0bc3..4f2a891d 100644
+index 0b5c0bc..b7a0535 100644
 --- a/res/values/strings.xml
 +++ b/res/values/strings.xml
 @@ -3204,4 +3204,6 @@ EV"</string>
@@ -41,7 +49,7 @@ index 0b5c0bc3..4f2a891d 100644
 +    <string name="pref_camera_front_crisp_summary">Preserve finer facial detail in dim light with lighter denoising</string>
  </resources>
 diff --git a/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali b/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
-index a1f7b191..d2e94012 100644
+index a1f7b19..96d017b 100644
 --- a/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
 +++ b/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
 @@ -1121,6 +1121,20 @@
@@ -65,7 +73,16 @@ index a1f7b191..d2e94012 100644
      invoke-virtual {v1}, Landroidx/preference/PreferenceGroup;->getPreferenceCount()I
  
      move-result v0
-@@ -1720,6 +1734,45 @@
+@@ -1681,7 +1695,7 @@
+ .end method
+ 
+ .method public final onPreferenceChange(Landroidx/preference/Preference;Ljava/lang/Object;)Z
+-    .locals 4
++    .locals 5
+ 
+     invoke-virtual {p1}, Landroidx/preference/Preference;->getKey()Ljava/lang/String;
+ 
+@@ -1720,6 +1734,53 @@
  
      invoke-static {v3, v1}, Lcom/android/camera/log/LogU;->i(Ljava/lang/String;Ljava/lang/String;)V
  
@@ -89,6 +106,17 @@ index a1f7b191..d2e94012 100644
 +
 +    move-result v3
 +
++    :try_start_front_crisp
++    const-string v1, "persist.vendor.camera.front_crisp"
++
++    const/4 v4, 0x0
++
++    invoke-static {v1, v4}, Landroid/os/SystemProperties;->getBoolean(Ljava/lang/String;Z)Z
++
++    move-result v4
++
++    if-eq v4, v3, :cond_not_front_crisp
++
 +    if-eqz v3, :cond_front_crisp_off
 +
 +    const-string v3, "1"
@@ -99,9 +127,6 @@ index a1f7b191..d2e94012 100644
 +    const-string v3, "0"
 +
 +    :goto_front_crisp_set
-+    :try_start_front_crisp
-+    const-string v1, "persist.vendor.camera.front_crisp"
-+
 +    invoke-static {v1, v3}, Landroid/os/SystemProperties;->set(Ljava/lang/String;Ljava/lang/String;)V
 +    :try_end_front_crisp
 +    .catch Ljava/lang/Throwable; {:try_start_front_crisp .. :try_end_front_crisp} :catch_front_crisp
@@ -111,8 +136,79 @@ index a1f7b191..d2e94012 100644
      invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
      const/4 v1, -0x1
+diff --git a/smali_classes2/com/android/camera/fragment/settings/CameraPreferenceFragment.smali b/smali_classes2/com/android/camera/fragment/settings/CameraPreferenceFragment.smali
+index 94e73fe..ae2a82a 100644
+--- a/smali_classes2/com/android/camera/fragment/settings/CameraPreferenceFragment.smali
++++ b/smali_classes2/com/android/camera/fragment/settings/CameraPreferenceFragment.smali
+@@ -165,6 +165,36 @@
+     goto :goto_0
+ 
+     :cond_1
++    const-string v0, "pref_camera_front_crisp_key"
++
++    invoke-virtual {v0, p2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v0
++
++    if-eqz v0, :cond_not_front_crisp_read
++
++    const-string v0, "persist.vendor.camera.front_crisp"
++
++    const/4 p0, 0x0
++
++    :try_start_front_crisp_read
++    invoke-static {v0, p0}, Landroid/os/SystemProperties;->getBoolean(Ljava/lang/String;Z)Z
++
++    move-result p0
++    :try_end_front_crisp_read
++    .catch Ljava/lang/Throwable; {:try_start_front_crisp_read .. :try_end_front_crisp_read} :catch_front_crisp_read
++
++    goto :goto_front_crisp_read
++
++    :catch_front_crisp_read
++    const/4 p0, 0x0
++
++    :goto_front_crisp_read
++    invoke-virtual {p1, p0}, Landroidx/preference/TwoStatePreference;->setChecked(Z)V
++
++    goto :goto_0
++
++    :cond_not_front_crisp_read
+     invoke-interface {p4, p2, p3}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+ 
+     move-result p0
+diff --git a/smali_classes2/com/android/camera/fragment/settings/common/OtherSettingFragments.smali b/smali_classes2/com/android/camera/fragment/settings/common/OtherSettingFragments.smali
+index 3ead251..2cc7a0a 100644
+--- a/smali_classes2/com/android/camera/fragment/settings/common/OtherSettingFragments.smali
++++ b/smali_classes2/com/android/camera/fragment/settings/common/OtherSettingFragments.smali
+@@ -674,6 +674,25 @@
+ 
+     iput-boolean v2, v0, Ld0/i;->m:Z
+ 
++    :try_start_front_crisp_reset
++    const-string v0, "persist.vendor.camera.front_crisp"
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, v1}, Landroid/os/SystemProperties;->getBoolean(Ljava/lang/String;Z)Z
++
++    move-result v1
++
++    if-eqz v1, :cond_front_crisp_reset_skip
++
++    const-string v1, "0"
++
++    invoke-static {v0, v1}, Landroid/os/SystemProperties;->set(Ljava/lang/String;Ljava/lang/String;)V
++    :try_end_front_crisp_reset
++    .catch Ljava/lang/Throwable; {:try_start_front_crisp_reset .. :try_end_front_crisp_reset} :catch_front_crisp_reset
++
++    :catch_front_crisp_reset
++    :cond_front_crisp_reset_skip
+     return-void
+ .end method
+ 
 diff --git a/smali_classes4/P9/f.smali b/smali_classes4/P9/f.smali
-index 3b5fe78d..9e14a7c2 100644
+index 3b5fe78..fdc481f 100644
 --- a/smali_classes4/P9/f.smali
 +++ b/smali_classes4/P9/f.smali
 @@ -9155,3 +9155,7 @@
@@ -125,3 +221,4 @@ index 3b5fe78d..9e14a7c2 100644
 +.field public static final pref_camera_front_crisp_summary:I = 0x7f1412da
 -- 
 2.56.0
+
